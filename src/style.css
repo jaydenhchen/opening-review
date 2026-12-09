@@ -81,3 +81,7 @@
 .piece{width:100%;height:100%;object-fit:contain;pointer-events:none}
 .art-credit{text-align:center;font:11px Arial,Helvetica,sans-serif;color:#a19f9c;padding:0 12px 20px}
 .art-credit a{color:#a4bd83}
+.audio-controls{display:flex;gap:8px;margin-top:14px}
+.audio-controls button{border:0;border-radius:4px;background:#3d3b38;color:#d4d2cf;padding:7px 10px;font-size:12px;font-weight:700}
+.audio-controls button[aria-pressed="true"]{background:#526c3e;color:#fff}
+.audio-controls button:hover:not(:disabled){filter:brightness(1.15)}

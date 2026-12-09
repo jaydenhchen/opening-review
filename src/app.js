@@ -28,6 +28,36 @@ let controller = null;
 let dialogOpen = false;
 let dialogError = '';
 let pgnInput = '';
+let soundEnabled = true;
+let speechEnabled = false;
+let audioContext;
+
+function announcePosition() {
+  if (soundEnabled && (window.AudioContext || window.webkitAudioContext)) {
+    audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
+    if (audioContext.state === 'suspended') audioContext.resume();
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    const now = audioContext.currentTime;
+    oscillator.type = 'triangle';
+    oscillator.frequency.setValueAtTime(420, now);
+    oscillator.frequency.exponentialRampToValueAtTime(120, now + 0.09);
+    gain.gain.setValueAtTime(0.16, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+    oscillator.connect(gain).connect(audioContext.destination);
+    oscillator.start(now);
+    oscillator.stop(now + 0.1);
+  }
+  if (speechEnabled && 'speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+    const move = game.moves[index - 1];
+    const entry = analysis[index - 1];
+    const text = move
+      ? `${move.color === 'w' ? 'White' : 'Black'} played ${move.san}. ${entry ? `${labels[entry.classification][0]}. ${moveDescription(entry)}` : ''}`
+      : 'Starting position.';
+    window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+  }
+}
 
 function scoreText(score) {
   if (!score) return '0.0';
@@ -91,6 +121,7 @@ function render(revealMove = false) {
   const summaryCopy = status === 'running' ? `Reviewed ${analysis.length} of ${game.moves.length} moves` : status === 'done' ? `${game.moves.length} moves analyzed on your device` : status === 'error' ? escape(error) : 'Find the moments that shaped the game.';
   const reviewText = status === 'running' ? 'Stop analysis' : status === 'done' ? 'Analyze again' : 'Start game review';
   app.innerHTML = `<div class="app-shell"><header class="topbar"><div class="brand"><span class="brand-mark" aria-hidden="true">♞</span> opening review</div><div class="top-actions"><span class="top-label">Your games, your device</span><button class="button button-secondary top-button" data-action="import">＋ &nbsp;Import PGN</button></div></header><main class="page"><div class="heading"><div><p class="eyebrow">Your game, a little clearer</p><h1>Game Review</h1><p>Every move has a story. Let's find yours.</p></div><span class="heading-note">A little better, one move at a time.</span></div><div class="workspace"><section class="board-area" aria-label="Chess board and navigation">${player(flipped ? 'white' : 'black')}<div class="board-row"><div class="eval-bar" role="meter" aria-label="Position evaluation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(100 - blackPercent)}" aria-valuetext="${score ? `White evaluation ${scoreText(score)}` : 'Evaluation unavailable'}"><div class="eval-black" style="height:${blackPercent}%"></div><span class="eval-value">${score ? escape(scoreText(score)) : '—'}</span></div><div class="board" role="grid" aria-label="Position after ${index} moves">${boardMarkup()}</div></div>${player(flipped ? 'black' : 'white')}<div class="board-controls"><span class="board-hint">Use ← → to navigate moves</span><div class="nav-controls"><button class="icon-button flip" data-action="flip" aria-label="Flip board" title="Flip board">⇅</button><button class="icon-button" data-action="first" aria-label="Go to first position" title="First position" ${index === 0 ? 'disabled' : ''}>⏮</button><button class="icon-button" data-action="previous" aria-label="Previous move" title="Previous move" ${index === 0 ? 'disabled' : ''}>‹</button><button class="icon-button" data-action="next" aria-label="Next move" title="Next move" ${index === game.moves.length ? 'disabled' : ''}>›</button><button class="icon-button" data-action="last" aria-label="Go to last position" title="Last position" ${index === game.moves.length ? 'disabled' : ''}>⏭</button></div></div></section><aside class="sidebar" aria-label="Game review"><div class="sidebar-head"><div class="sidebar-kicker"><span class="section-label">Post-game analysis</span><span class="badge">${status === 'done' ? 'Review complete' : 'Game review'}</span></div><h2>See the bigger picture.</h2><p class="subtle">Explore your moves and learn from every game.</p></div><div class="review-body"><div class="summary-card" role="status"><div class="summary-icon" aria-hidden="true">✦</div><div><div class="summary-title">${summaryTitle}</div><div class="summary-copy">${summaryCopy}</div>${status === 'running' ? `<div class="progress"><span style="width:${100 * analysis.length / game.moves.length}%"></span></div>` : ''}</div></div><button class="button button-primary review-button" data-action="review" ${!game.moves.length ? 'disabled' : ''}>${reviewText} &nbsp; ${status === 'running' ? '■' : '→'}</button><div class="moves-heading"><h3>Moves</h3><span>${game.moves.length} half-moves</span></div><div class="moves" aria-label="Move list">${moveMarkup()}</div><div class="detail"><h3 class="detail-heading">Move insights</h3>${index === 0 ? '<p class="detail-title">The starting position</p><p class="detail-text">Choose a move to explore the game.</p>' : `<p class="detail-title">${escape(game.moves[index - 1].san)} ${currentLabel ? `<span style="color:${currentLabel[1]}">· ${currentLabel[0]}</span>` : ''}</p><p class="detail-text">${escape(moveDescription(current))}</p>`}</div><div class="legend"><span class="legend-item"><i class="dot" style="background:#a8cf7c"></i>Strong</span><span class="legend-item"><i class="dot" style="background:#ebc15e"></i>Inaccuracy</span><span class="legend-item"><i class="dot" style="background:#e69b55"></i>Mistake</span><span class="legend-item"><i class="dot" style="background:#dc6b60"></i>Blunder</span></div><p class="footer-note">Analysis runs locally in your browser.<br>Powered by Stockfish · <a href="${escape(stockfishLicenseUrl)}" target="_blank" rel="noopener">GPL-3.0</a> · <a href="${escape(stockfishSourceUrl)}" target="_blank" rel="noopener">Source</a></p></div></aside></div></main></div>${dialogOpen ? `<div class="dialog-backdrop"><section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div class="dialog-top"><div><h2 id="dialog-title">Import a game</h2><p class="subtle">Paste a PGN to bring your game into review.</p></div><button class="close" data-action="close" aria-label="Close import dialog">×</button></div><label for="pgn">PGN notation</label><textarea id="pgn" placeholder="Paste your PGN here…" spellcheck="false">${escape(pgnInput)}</textarea>${dialogError ? `<p class="error" role="alert">${escape(dialogError)}</p>` : ''}<div class="dialog-actions"><button class="button button-secondary" data-action="sample">Use sample game</button><div><button class="button button-secondary" data-action="close">Cancel</button><button class="button button-primary" data-action="load">Load game</button></div></div></section></div>` : ''}`;
+  app.querySelector('.sidebar-head').insertAdjacentHTML('beforeend', `<div class="audio-controls" aria-label="Audio settings"><button type="button" data-action="sound" aria-pressed="${soundEnabled}">Sound ${soundEnabled ? 'on' : 'off'}</button><button type="button" data-action="speech" aria-pressed="${speechEnabled}" ${'speechSynthesis' in window ? '' : 'disabled title="Speech is not supported in this browser"'}>Voice ${speechEnabled ? 'on' : 'off'}</button></div>`);
   app.querySelector('.moves').scrollTop = moveScroll;
   if (revealMove) app.querySelector('.move.active')?.scrollIntoView({ block: 'nearest' });
   let restore = editingPgn ? app.querySelector('#pgn') : focused === 'move' ? app.querySelector(`[data-action="move"][data-index="${focusedMove}"]`) : focused ? app.querySelector(`[data-action="${focused}"]`) : null;
@@ -101,6 +132,7 @@ function render(revealMove = false) {
   }
 }
 function loadGame(pgn) {
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   try {
     const next = parseGame(pgn);
     if (!next.moves.length) throw new Error('This PGN does not contain any moves.');
@@ -156,12 +188,15 @@ app.addEventListener('input', event => { if (event.target.id === 'pgn') pgnInput
 app.addEventListener('click', event => {
   const button = event.target.closest('[data-action]');
   if (!button) return;
+  const previousIndex = index;
   switch (button.dataset.action) {
     case 'import': dialogOpen = true; dialogError = ''; pgnInput = ''; render(); app.querySelector('#pgn').focus(); return;
     case 'close': dialogOpen = false; dialogError = ''; render(); app.querySelector('[data-action="import"]').focus(); return;
     case 'sample': loadGame(sample); return;
     case 'load': loadGame(pgnInput); return;
     case 'review': review(); return;
+    case 'sound': soundEnabled = !soundEnabled; render(); return;
+    case 'speech': speechEnabled = !speechEnabled; if (!speechEnabled) window.speechSynthesis.cancel(); render(); return;
     case 'flip': flipped = !flipped; break;
     case 'first': index = 0; break;
     case 'previous': index = Math.max(0, index - 1); break;
@@ -169,6 +204,7 @@ app.addEventListener('click', event => {
     case 'last': index = game.moves.length; break;
     case 'move': index = Number(button.dataset.index); break;
   }
+  if (index !== previousIndex) announcePosition();
   render(['first', 'previous', 'next', 'last', 'move'].includes(button.dataset.action));
 });
 document.addEventListener('keydown', event => {
@@ -183,8 +219,10 @@ document.addEventListener('keydown', event => {
     return;
   }
   if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    const previousIndex = index;
     event.preventDefault();
     index = Math.max(0, Math.min(game.moves.length, index + (event.key === 'ArrowRight' ? 1 : -1)));
+    if (index !== previousIndex) announcePosition();
     render(true);
   }
 });
