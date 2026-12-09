@@ -30,13 +30,14 @@ let dialogError = '';
 let pgnInput = '';
 let soundEnabled = true;
 let speechEnabled = false;
-let moveSound;
+const moveSounds = {};
 
 function announcePosition() {
   if (soundEnabled) {
-    moveSound ||= new Audio('https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/default/move-self.mp3');
-    moveSound.currentTime = 0;
-    moveSound.play().catch(() => {
+    const sound = game.moves[index - 1]?.captured ? 'capture' : 'move-self';
+    const audio = moveSounds[sound] ||= new Audio(`https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/default/${sound}.mp3`);
+    audio.currentTime = 0;
+    audio.play().catch(() => {
       const controls = app.querySelector('.audio-controls');
       if (controls) controls.insertAdjacentHTML('beforeend', '<span role="status">Move sound unavailable.</span>');
     });
