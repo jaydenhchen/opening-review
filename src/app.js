@@ -16,7 +16,6 @@ const sample = `[Event "A friendly game"]
 20. Ke2 Na6 21. Nxg7+ Kd8 22. Qf6+ Nxf6 23. Be7# 1-0`;
 
 const app = document.querySelector('#app');
-const pieces = { wk: '♔', wq: '♕', wr: '♖', wb: '♗', wn: '♘', wp: '♙', bk: '♚', bq: '♛', br: '♜', bb: '♝', bn: '♞', bp: '♟' };
 const labels = { best: ['Best', '#a8cf7c', '★'], excellent: ['Excellent', '#a8cf7c', '!'], good: ['Good', '#94bb72', '✓'], inaccuracy: ['Inaccuracy', '#ebc15e', '?!'], mistake: ['Mistake', '#e69b55', '?'], blunder: ['Blunder', '#dc6b60', '??'] };
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 let game = parseGame(sample);
@@ -51,7 +50,7 @@ function boardMarkup() {
     const piece = board.get(square);
     const light = (file.charCodeAt(0) - 97 + Number(rank)) % 2 === 0;
     const name = piece ? `${piece.color === 'w' ? 'White' : 'Black'} ${ { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' }[piece.type]}` : 'Empty';
-    return `<div class="square ${light ? 'light-square' : 'dark-square'} ${last && (last.from === square || last.to === square) ? 'last' : ''}" role="gridcell" aria-label="${square}, ${name}">${col === 0 ? `<span class="coordinate rank" aria-hidden="true">${rank}</span>` : ''}${row === 7 ? `<span class="coordinate file" aria-hidden="true">${file}</span>` : ''}${piece ? `<span class="piece ${piece.color === 'w' ? 'white' : 'black'}" aria-hidden="true">${pieces[piece.color + piece.type]}</span>` : ''}</div>`;
+    return `<div class="square ${light ? 'light-square' : 'dark-square'} ${last && (last.from === square || last.to === square) ? 'last' : ''}" role="gridcell" aria-label="${square}, ${name}">${col === 0 ? `<span class="coordinate rank" aria-hidden="true">${rank}</span>` : ''}${row === 7 ? `<span class="coordinate file" aria-hidden="true">${file}</span>` : ''}${piece ? `<img class="piece" src="${import.meta.env.BASE_URL}pieces/${piece.color}${piece.type.toUpperCase()}.svg" alt="" draggable="false">` : ''}</div>`;
   }).join('')}</div>`).join('');
 }
 function moveMarkup() {
