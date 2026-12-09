@@ -30,39 +30,16 @@ let dialogError = '';
 let pgnInput = '';
 let soundEnabled = true;
 let speechEnabled = false;
-let audioContext;
-let impactNoise;
+let moveSound;
 
 function announcePosition() {
-  if (soundEnabled && (window.AudioContext || window.webkitAudioContext)) {
-    audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
-    if (audioContext.state === 'suspended') audioContext.resume();
-    if (!impactNoise) {
-      impactNoise = audioContext.createBuffer(1, Math.ceil(audioContext.sampleRate * 0.07), audioContext.sampleRate);
-      const samples = impactNoise.getChannelData(0);
-      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-    }
-    const now = audioContext.currentTime;
-    const noise = audioContext.createBufferSource();
-    const filter = audioContext.createBiquadFilter();
-    const noiseGain = audioContext.createGain();
-    noise.buffer = impactNoise;
-    filter.type = 'lowpass';
-    filter.frequency.value = 1900;
-    noiseGain.gain.setValueAtTime(0.32, now);
-    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
-    noise.connect(filter).connect(noiseGain).connect(audioContext.destination);
-    noise.start(now);
-    const resonance = audioContext.createOscillator();
-    const resonanceGain = audioContext.createGain();
-    resonance.type = 'sine';
-    resonance.frequency.setValueAtTime(180, now);
-    resonance.frequency.exponentialRampToValueAtTime(100, now + 0.055);
-    resonanceGain.gain.setValueAtTime(0.2, now);
-    resonanceGain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
-    resonance.connect(resonanceGain).connect(audioContext.destination);
-    resonance.start(now);
-    resonance.stop(now + 0.075);
+  if (soundEnabled) {
+    moveSound ||= new Audio('https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/default/move-self.mp3');
+    moveSound.currentTime = 0;
+    moveSound.play().catch(() => {
+      const controls = app.querySelector('.audio-controls');
+      if (controls) controls.insertAdjacentHTML('beforeend', '<span role="status">Move sound unavailable.</span>');
+    });
   }
   if (speechEnabled && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
