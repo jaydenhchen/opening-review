@@ -31,22 +31,38 @@ let pgnInput = '';
 let soundEnabled = true;
 let speechEnabled = false;
 let audioContext;
+let impactNoise;
 
 function announcePosition() {
   if (soundEnabled && (window.AudioContext || window.webkitAudioContext)) {
     audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
     if (audioContext.state === 'suspended') audioContext.resume();
-    const oscillator = audioContext.createOscillator();
-    const gain = audioContext.createGain();
+    if (!impactNoise) {
+      impactNoise = audioContext.createBuffer(1, Math.ceil(audioContext.sampleRate * 0.07), audioContext.sampleRate);
+      const samples = impactNoise.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    }
     const now = audioContext.currentTime;
-    oscillator.type = 'triangle';
-    oscillator.frequency.setValueAtTime(420, now);
-    oscillator.frequency.exponentialRampToValueAtTime(120, now + 0.09);
-    gain.gain.setValueAtTime(0.16, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-    oscillator.connect(gain).connect(audioContext.destination);
-    oscillator.start(now);
-    oscillator.stop(now + 0.1);
+    const noise = audioContext.createBufferSource();
+    const filter = audioContext.createBiquadFilter();
+    const noiseGain = audioContext.createGain();
+    noise.buffer = impactNoise;
+    filter.type = 'lowpass';
+    filter.frequency.value = 1900;
+    noiseGain.gain.setValueAtTime(0.32, now);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+    noise.connect(filter).connect(noiseGain).connect(audioContext.destination);
+    noise.start(now);
+    const resonance = audioContext.createOscillator();
+    const resonanceGain = audioContext.createGain();
+    resonance.type = 'sine';
+    resonance.frequency.setValueAtTime(180, now);
+    resonance.frequency.exponentialRampToValueAtTime(100, now + 0.055);
+    resonanceGain.gain.setValueAtTime(0.2, now);
+    resonanceGain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+    resonance.connect(resonanceGain).connect(audioContext.destination);
+    resonance.start(now);
+    resonance.stop(now + 0.075);
   }
   if (speechEnabled && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
